@@ -61,31 +61,6 @@ def test_check_inbound_allows_non_citations(text):
     assert check_docs.check_inbound(text, "x.md") == []
 
 
-def test_history_ratio_counts_history_block_lines():
-    text = (
-        "## 2026-11-24 제목\n- 결정: a\n- 근거: b\n- 바뀐 이력:\n"
-        "  - 2026-11-24: c\n  - 2026-11-25: d\n\n"
-        "## 2026-11-25 다른 제목\n- 결정: e\n  - 하위 줄"
-    )
-    # 열 줄 가운데 바뀐 이력 블록(머리 줄과 하위 두 줄) 세 줄을 손으로 센 값
-    assert check_docs.history_ratio(text) == pytest.approx(3 / 10)
-
-
-@pytest.mark.parametrize("text", ["", "## 제목\n- 결정: a\n"], ids=["empty", "no_history"])
-def test_history_ratio_without_history_is_zero(text):
-    assert check_docs.history_ratio(text) == 0.0
-
-
-@pytest.mark.parametrize(
-    ("text", "warned"),
-    [("## 결정\n- 바뀐 이력:\n  - a\n  - b\n", True), ("## 결정\n- 결정: a\n", False)],
-)
-def test_check_history_warns_on_long_history(no_scope, text, warned):
-    (no_scope / "docs").mkdir()
-    (no_scope / "docs" / "DATA.md").write_text(text, encoding="utf-8")
-    assert [("DATA.md" in w) for w in check_docs.check_history()] == ([True] if warned else [])
-
-
 @pytest.mark.parametrize(
     ("text", "spans"),
     [
@@ -252,7 +227,6 @@ SCOPE_PATHS = [
     ("SPEC.md", False, False),
     ("CLAUDE.md", True, True),
     ("docs/plans/M2-PLAN.md", True, False),
-    ("docs/history/DATA.md", False, False),
     ("artifacts/ANA-003/summary.md", False, True),
     (".claude/skills/marimo-notebook/SKILL.md", False, True),
     (".claude/skills/run-evaluation/SKILL.md", True, True),

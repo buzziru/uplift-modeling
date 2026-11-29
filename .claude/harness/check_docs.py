@@ -10,7 +10,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 EXCLUDE = [
     "SPEC.md",
-    "docs/history/*",
     "artifacts/*",
     "_workspace/*",
     ".claude/skills/*",
@@ -48,7 +47,6 @@ RECORD_REF = re.compile(
     r"(?:#[^\s)`]+|`?(?!에 항목)(?:\s*\"[^\"\n]+\")?[^|\n`]{0,20}?(?<!\d)(?:절(?!차)|항목))"
 )
 PLAN_REF = re.compile(r"docs/plans/[\w.-]+\.md")
-HISTORY_LIMIT = 0.2
 TITLE_REF = re.compile(r"`[^`]+\.md` [\"'][^\"'\n]+[\"'] 절")
 GLOSSARY_POINTER = re.compile(r"\(`docs/glossary\.md`[,)]")
 PENDING_FILE = "PENDING-DECISIONS.md"
@@ -124,28 +122,6 @@ def check_inbound(text: str, path: str) -> list[str]:
     errors = [f'기록 문서 인용: {path} "{m.group(0)}"' for m in RECORD_REF.finditer(text)]
     errors += [f'단계 계획 인용: {path} "{m.group(0)}"' for m in PLAN_REF.finditer(text)]
     return errors
-
-
-def history_ratio(text: str) -> float:
-    lines = text.splitlines()
-    count, inside = 0, False
-    for line in lines:
-        if line.startswith("- 바뀐 이력:"):
-            inside = True
-        elif not (inside and line.startswith("  ")):
-            inside = False
-            continue
-        count += 1
-    return count / len(lines) if lines else 0.0
-
-
-def check_history() -> list[str]:
-    warnings = []
-    for f in record_files():
-        ratio = history_ratio(f.read_text(encoding="utf-8"))
-        if ratio > HISTORY_LIMIT:
-            warnings.append(f"바뀐 이력 비율 {ratio:.0%}: {rel(f)}를 docs/history/로 나눈다")
-    return warnings
 
 
 def rel(p: Path) -> str:
@@ -362,8 +338,6 @@ def hook() -> None:
         errors += check_inbound(new, path)
         if path.endswith(".py"):
             errors += check_refs(new)
-    if file_path in record_files():
-        warnings += check_history()
     if SUMMARY.fullmatch(path):
         errors += check_summary(path)
     lines = [f"오류: {e}" for e in errors] + [f"알림: {w}" for w in warnings]
@@ -431,7 +405,6 @@ def branch() -> int:
                 if line.startswith("+") and not line.startswith("+++")
             )
             errors += [f"{m.group(1)}: {e}" for e in check_refs(added)]
-    warnings += check_history()
     for p in git_text(
         "diff", "--name-only", "--diff-filter=d", "origin/main...HEAD", "--", "artifacts/*/summary.md"
     ).split():
