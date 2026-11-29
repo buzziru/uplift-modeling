@@ -9,12 +9,22 @@ paths:
 
 ## C1. 입력 검증은 경계에서 pydantic이나 명시적 예외로 한다
 
-- 경계는 프로그램 밖에서 들어오는 값이다: 설정 파일(`config.yaml`, `splits.yaml`), JSON 상태 파일(`state.json`, `manifest.json`), DuckDB에서 읽은 실행 설정, CLI 인자, 외부 명령의 출력.
-- 경계의 값은 pydantic 모델로 한 번 검증하고, 안쪽 함수는 검증된 타입을 받는다. 파일에서 읽어 `Cls(**data)`로 만드는 값은 pydantic 모델로 둔다. 고정된 필드가 있는 경계 값은 타입을 `dict`나 `dict[...]`로 두고 키로 꺼내지 않고, 모델(BaseModel이나 extra를 막은 TypedDict)로 받는다.
-- 모델로 표현하기 어려운 조건(파일 사이의 관계, 해시 대조)은 `raise <구체적 예외>(무엇이 어떻게 틀렸는지)`로 알린다. `assert`로 입력을 검증하지 않는다. `python -O`에서 사라지고, 실패 메시지가 원인을 말하지 않는다.
+- 경계는 프로그램 밖에서 들어오는 값이다. 경계의 값은 한 번 검증하고, 안쪽 함수는 검증된 타입을 받는다. 종류마다 받는 꼴과 extra 처리는 아래 표를 따른다.
+
+| 경계 값 | 예 | 받는 꼴 | extra |
+| --- | --- | --- | --- |
+| 설정 파일 | `config.yaml`, `splits.yaml` | pydantic 모델 | 막는다 |
+| 상태 파일 | `state.json`, `manifest.json` | pydantic 모델 | 막는다 |
+| DuckDB에서 읽은 실행 설정 | 실행이 남긴 설정·결과 JSON | pydantic 모델 | 막는다 |
+| CLI 인자 | `run.py`, `scripts/`의 인자 | `argparse`의 `type`·`choices`·`nargs` | 해당 없음 |
+| 외부 명령의 출력 | `gh`, Kaggle CLI, `git` | JSON이면 pydantic 모델, 글이면 값을 뽑는 함수 | 막지 않는다 |
+
+- pydantic 모델은 BaseModel이나 pydantic으로 검증하는 TypedDict(`TypeAdapter`로 읽는 것)다. 검증 없이 타입 힌트로만 붙인 TypedDict는 모델이 아니다. 파일에서 읽어 `Cls(**data)`로 만드는 값도 pydantic 모델로 둔다.
+- 고정된 필드가 있는 경계 값은 타입을 `dict`나 `dict[...]`로 두고 키로 꺼내지 않는다. 표의 꼴로 받는다.
+- extra는 BaseModel이면 `model_config = ConfigDict(extra="forbid")`로, TypedDict면 `@with_config(ConfigDict(extra="forbid"))`로 막는다. 필드를 우리가 정하는 값(설정·상태 파일, 실행 설정)은 막는다. 기본값 `extra="ignore"`는 틀린 키를 버리고 기본값으로 돌아 검증을 비껴가기 때문이다. 외부 명령의 출력은 막지 않는다. 우리가 정하지 않은 필드가 늘 수 있어, 막으면 도구 버전이 오를 때마다 검증이 깨진다.
+- 모델로 표현하기 어려운 조건(파일 사이의 관계, 해시 대조)과 글 출력에서 뽑지 못한 값은 `raise <구체적 예외>(무엇이 어떻게 틀렸는지)`로 알린다. `assert`로 입력을 검증하지 않는다. `python -O`에서 사라지고, 실패 메시지가 원인을 말하지 않는다.
 - `assert`는 코드 안의 가정(앞 단계가 보장한 불변식)을 적는 데 쓸 수 있다. 한 함수에 `assert`가 여럿 쌓이면, 그 가정을 타입이나 모델로 옮길 수 있는지, 그 상황을 만드는 호출처가 실제로 있는지 본다.
-- 설정과 상태 파일의 모델은 extra를 막는다(BaseModel은 `model_config = ConfigDict(extra="forbid")`, TypedDict는 `@with_config(ConfigDict(extra="forbid"))`). 기본값 `extra="ignore"`는 틀린 키를 버리고 기본값으로 돌아 검증을 비껴간다.
-- 지적할 것: 한 함수에 몰린 `assert`, 입력 검증에 쓴 `assert`, 경계 안쪽에서 같은 값을 다시 검사하는 곳, 그 상황을 만드는 호출처가 없는 검사, extra를 막지 않은 설정·상태 파일 모델, 고정된 필드가 있는 경계 값을 `dict`나 `dict[...]` 타입으로 받아 키로 꺼내는 곳.
+- 지적할 것: 한 함수에 몰린 `assert`, 입력 검증에 쓴 `assert`, 경계 안쪽에서 같은 값을 다시 검사하는 곳, 그 상황을 만드는 호출처가 없는 검사, 표에서 extra를 막는 경계 값인데 막지 않은 모델, 외부 명령 출력의 모델에서 extra를 막은 곳, 고정된 필드가 있는 경계 값을 `dict`나 `dict[...]` 타입이나 검증하지 않는 TypedDict로 받아 키로 꺼내는 곳.
 
 ## C2. 상태값마다 늘어지는 if-elif는 표나 strategy로 바꾼다
 
