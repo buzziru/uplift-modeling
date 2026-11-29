@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from pydantic import BaseModel
+
 CRITERIA = Path(".claude/rules/code-review.md")
 PROMPT = Path(".github/prompts/daily-code-review.md")
 LABEL = "code-review"
@@ -26,8 +28,18 @@ def gh(*args: str) -> str:
     ).stdout
 
 
-def owned(prs: list[dict], owner: str) -> list[dict]:
-    return [p for p in prs if p["author"]["login"] == owner]
+class Author(BaseModel):
+    login: str
+
+
+class PullRequest(BaseModel):
+    number: int
+    title: str
+    author: Author
+
+
+def owned(prs: list[PullRequest], owner: str) -> list[PullRequest]:
+    return [p for p in prs if p.author.login == owner]
 
 
 def code_diffs(number: int, diff: str) -> list[dict]:
@@ -132,14 +144,15 @@ def main() -> None:
 
     repo, owner, day = os.environ["GITHUB_REPOSITORY"], os.environ["OWNER"], os.environ["DAY"]
     views = [
-        json.loads(gh("pr", "view", n, "-R", repo, "--json", "number,title,author"))
+        PullRequest.model_validate_json(
+            gh("pr", "view", n, "-R", repo, "--json", "number,title,author")
+        )
         for n in os.environ["PR_NUMBERS"].split()
     ]
-    prs = [{"number": p["number"], "title": p["title"]} for p in owned(views, owner)]
+    mine = owned(views, owner)
+    prs = [p.model_dump(include={"number", "title"}) for p in mine]
     diffs = [
-        d
-        for p in prs
-        for d in code_diffs(p["number"], gh("pr", "diff", str(p["number"]), "-R", repo))
+        d for p in mine for d in code_diffs(p.number, gh("pr", "diff", str(p.number), "-R", repo))
     ]
     if not diffs:
         print("병합된 코드 변경이 없어 리뷰하지 않는다")

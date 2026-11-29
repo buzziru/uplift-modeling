@@ -66,4 +66,4 @@ jobs:
           ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
           ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/gha-jwt
-        run: uv run --no-project --with anthropic==1.15.0 python -I .github/scripts/daily_code_review.py
+        run: uv run --no-project --with anthropic==1.15.0 --with "pydantic>=2" python -I .github/scripts/daily_code_review.py

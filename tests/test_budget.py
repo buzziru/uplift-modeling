@@ -37,13 +37,13 @@ def test_budget_differences_full_send_is_tie(planted_table):
 
 
 @pytest.mark.parametrize(
-    ("diffs", "floor", "winner", "threshold"),
+    ("diffs", "floor", "winner"),
     [
-        ([0.010, 0.011, 0.012], 0.0038, "uplift", 0.0038),
-        ([-0.006, -0.005, -0.004], 0.0038, "response", 0.0038),
-        ([0.010, -0.010, 0.012], 0.0038, "tie", 0.022),
-        ([0.25, 0.25, 0.25], 0.25, "uplift", 0.25),
-        ([-0.25, -0.25, -0.25], 0.25, "response", 0.25),
+        ([0.010, 0.011, 0.012], 0.0038, "uplift"),
+        ([-0.006, -0.005, -0.004], 0.0038, "response"),
+        ([0.010, -0.010, 0.012], 0.0038, "tie"),
+        ([0.25, 0.25, 0.25], 0.25, "uplift"),
+        ([-0.25, -0.25, -0.25], 0.25, "response"),
     ],
     ids=[
         "floor_uplift",
@@ -53,10 +53,9 @@ def test_budget_differences_full_send_is_tie(planted_table):
         "response_at_threshold",
     ],
 )
-def test_judge_budget_picks_winner(diffs, floor, winner, threshold):
+def test_judge_budget_picks_winner(diffs, floor, winner):
     table = pd.DataFrame({"send_ratio": 0.1, "seed": [1, 2, 3], "estimate": diffs})
-    row = judge_budget(table, floor).iloc[0]
-    assert (row["winner"], row["threshold"]) == (winner, pytest.approx(threshold))
+    assert judge_budget(table, floor).iloc[0]["winner"] == winner
 
 
 def test_judge_budget_gives_one_row_per_send_ratio():

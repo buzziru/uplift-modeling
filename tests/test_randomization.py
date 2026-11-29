@@ -66,8 +66,8 @@ def test_smd_table_numeric_row_has_no_level(numeric_smd):
 
 @pytest.mark.parametrize(
     ("treated", "balanced"),
-    [([2.0, 3.0, 4.0], False), ([1.05, 2.05, 3.05], True)],
-    ids=["smd_one", "smd_005"],
+    [([2.0, 3.0, 4.0], False), ([1.05, 2.05, 3.05], True), ([0.0, 1.0, 2.0], False)],
+    ids=["smd_one", "smd_005", "smd_minus_one"],
 )
 def test_smd_table_balanced_below_threshold(treated, balanced):
     x = pd.DataFrame({"h": [1.0, 2.0, 3.0, *treated]})
