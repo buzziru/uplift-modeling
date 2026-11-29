@@ -27,6 +27,7 @@ dev = [
     "pyright",
     "pytest",
     "hypothesis",
+    "import-linter>=2.17",
 ]
 
 [build-system]
@@ -58,6 +59,27 @@ filterwarnings = [
     # sklearn 1.10에서 지워지므로 의존성을 scikit-learn<1.10으로 묶었다
     "ignore:Function stable_cumsum is deprecated:FutureWarning",
 ]
+
+[tool.importlinter]
+root_packages = ["uplift"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "src/uplift 층"
+type = "layers"
+containers = ["uplift"]
+layers = [
+    "experiment | kaggle_jobs | budget | plots | effects | descriptive | sample_size",
+    "learners | response",
+    "selection | ranking | value | oof | lgbm | runs | train_data | features | split | randomization",
+    "db | methods | policy",
+]
+
+[[tool.importlinter.contracts]]
+name = "plots·selection은 learners와 causalml을 import하지 않음"
+type = "forbidden"
+source_modules = ["uplift.plots", "uplift.selection"]
+forbidden_modules = ["uplift.learners", "causalml"]
 
 [tool.pyright]
 include = ["src", "scripts", "tests"]
