@@ -172,8 +172,8 @@ def test_build_tables_fixes_zip_code_typo(raw):
 @pytest.mark.parametrize(
     ("column", "value"),
     [
-        *((column, "x") for column in ALLOWED),
-        *((column, 2) for column in [*BINARY_COLUMNS, "visit", "conversion"]),
+        *((column, "x") for column in ["history_segment", "zip_code", "channel"]),
+        *((column, 2) for column in ["mens", "womens", "newbie", "visit", "conversion"]),
         ("recency", 0),
         ("recency", 13),
         ("spend", -1.0),

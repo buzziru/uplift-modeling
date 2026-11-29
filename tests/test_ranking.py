@@ -5,7 +5,7 @@ from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from uplift.policy import CONTROL, MENS, WOMENS
-from uplift.ranking import PAIRS, qini_curves, ranking_scores
+from uplift.ranking import qini_curves, ranking_scores
 
 
 def _theory_example():
@@ -42,7 +42,14 @@ def test_ranking_scores_find_planted_effects(planted_pairs):
     assert bool((scores["qini_auc"].to_numpy() > 0).all())
 
 
-@pytest.mark.parametrize(("name", "pair"), PAIRS.items())
+@pytest.mark.parametrize(
+    ("name", "pair"),
+    [
+        ("Mens vs None", (MENS, CONTROL)),
+        ("Womens vs None", (WOMENS, CONTROL)),
+        ("Mens vs Womens", (MENS, WOMENS)),
+    ],
+)
 def test_qini_curve_targets_only_the_two_groups_of_the_pair(planted_pairs, name, pair):
     effect, t, y = planted_pairs
     curves = qini_curves(effect, t, y)

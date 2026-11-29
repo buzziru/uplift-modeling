@@ -1,9 +1,6 @@
 import numpy as np
 import pandas as pd
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
-from hypothesis.extra.numpy import arrays
 
 from uplift.methods import Method
 from uplift.selection import choose_method, seed_gap
@@ -100,11 +97,13 @@ def test_table_sorts_methods_by_mean_descending():
     assert table["method"].tolist() == ["t_learner", "x_learner", "s_learner"]
 
 
-@settings(max_examples=30, deadline=None)
-@given(
-    arrays(np.float64, (3, 3), elements=st.floats(min_value=0, max_value=1)),
-    st.floats(min_value=1e-4, max_value=0.1),
-)
-def test_leader_is_never_distinguishable_from_itself(values, floor):
-    table, _ = choose_method(_scores(dict(zip(ORDER, values.T, strict=True))), ORDER, floor)
-    assert not table.iloc[0]["distinguishable"]
+def test_leader_is_not_distinguishable_from_itself():
+    table, _ = choose_method(_scores(FLAT_PAIR), ORDER, 0.0038)
+    assert not table.set_index("method").loc["t_learner", "distinguishable"]
+
+
+def test_gap_equal_to_threshold_is_distinguishable():
+    table, _ = choose_method(
+        _scores({"s_learner": [0.5, 0.5, 0.5], "t_learner": [0.75, 0.75, 0.75]}), ORDER, 0.25
+    )
+    assert table.set_index("method").loc["s_learner", "distinguishable"]

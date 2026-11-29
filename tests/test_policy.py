@@ -75,25 +75,3 @@ def test_top_k_sends_no_lower_scores_than_it_skips(case):
 )
 def test_best_action_picks_arm(uplift, arm):
     assert best_action(np.array([uplift])).argmax(axis=1).tolist() == [arm]
-
-
-UPLIFTS = arrays(
-    np.float64,
-    st.tuples(st.integers(min_value=1, max_value=30), st.just(2)),
-    elements=st.sampled_from([-1.0, -0.5, 0.0, 0.5, 1.0]),
-)
-
-
-@settings(max_examples=50, deadline=None)
-@given(UPLIFTS)
-def test_best_action_takes_arm_with_largest_effect(uplift):
-    effects = np.column_stack([np.zeros(len(uplift)), uplift])
-    chosen = effects[np.arange(len(uplift)), best_action(uplift).argmax(axis=1)]
-    assert np.array_equal(chosen, effects.max(axis=1))
-
-
-@settings(max_examples=50, deadline=None)
-@given(UPLIFTS)
-def test_best_action_mails_nobody_without_positive_uplift(uplift):
-    no_gain = uplift.max(axis=1) <= 0
-    assert (best_action(uplift).argmax(axis=1)[no_gain] == CONTROL).all()

@@ -341,8 +341,8 @@ def test_buyer_sample_size_reports_current_arm_size_range():
 def test_effects_below_zero_keeps_only_clearly_negative_rows():
     effects = pd.DataFrame(
         {
-            "comparison": ["Mens - None", "Mens - None", "Mens - Womens"],
-            "ci_high": [-0.01, 0.02, -0.03],
+            "comparison": ["Mens - None", "Mens - None", "Mens - None", "Mens - Womens"],
+            "ci_high": [-0.01, 0.0, 0.02, -0.03],
         }
     )
     assert effects_below_zero(effects, ["Mens - None"])["ci_high"].tolist() == [-0.01]
