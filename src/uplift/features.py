@@ -2,10 +2,17 @@ from typing import Literal
 
 import pandas as pd
 
-from uplift.eda import product_segment
-
 NUMERIC = ["recency", "history", "mens", "womens", "newbie"]
 CATEGORICAL = ["zip_code", "channel"]
+PRODUCT_LABELS = {(1, 0): "mens_only", (0, 1): "womens_only", (1, 1): "both"}
+
+
+def product_segment(df: pd.DataFrame) -> pd.Series:
+    return pd.Series(
+        [PRODUCT_LABELS[(m, w)] for m, w in zip(df["mens"], df["womens"], strict=True)],
+        index=df.index,
+        name="product",
+    )
 
 
 def feature_matrix(

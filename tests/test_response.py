@@ -5,9 +5,10 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
+from uplift.lgbm import search_space
 from uplift.methods import LgbmParams
 from uplift.policy import CONTROL, MENS, WOMENS
-from uplift.response import arm_log_loss, arm_models_oof, search_space, tune
+from uplift.response import arm_log_loss, arm_models_oof, tune
 
 PARAMS: LgbmParams = {
     "num_leaves": 7,

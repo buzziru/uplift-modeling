@@ -3,30 +3,21 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 import duckdb
 
 from uplift import runs
 from uplift.kaggle_jobs import (
-    ACTIVE,
     DATASET,
-    DONE,
     MANIFEST,
     USER,
     Job,
-    free_slots,
+    JobQueue,
     kaggle,
-    load_jobs,
-    parse_status,
-    parse_version,
     read_manifest,
-    save_jobs,
-    slot_limited,
     slug_for,
-    to_pull,
-    update_status,
-    write_kernel,
     write_manifest,
 )
 from uplift.train_data import from_duckdb, to_parquet
@@ -68,18 +59,9 @@ def check_pushable(exp: str) -> str:
     return sha
 
 
-def fill(jobs: list[Job]) -> None:
-    for job in [j for j in jobs if j.status == "queued"][: free_slots(jobs)]:
-        folder = DATA / "kaggle" / job.slug
-        write_kernel(job, folder)
-        out = kaggle("kernels", "push", "-p", str(folder), check=False)
-        if slot_limited(out):
-            break
-        version = parse_version(out)
-        if version is None:
-            raise RuntimeError(f"{job.slug} push 실패: {out}")
-        job.status, job.version = "pushed", version
-        print(time.strftime("%H:%M:%S"), job.slug, f"v{version} pushed", flush=True)
+def log(jobs: Iterable[Job], what: str) -> None:
+    for job in jobs:
+        print(time.strftime("%H:%M:%S"), job.slug, what.format(job=job), flush=True)
 
 
 def check_dataset() -> dict[str, str]:
@@ -111,41 +93,39 @@ def push(exp: str, parts: list[str], args: str) -> None:
         raise ValueError(f"experiments/{exp}/run.py가 없다")
     sha = check_pushable(exp)
     manifest = check_dataset()
-    jobs = load_jobs(STATE) if STATE.exists() else []
+    queue = JobQueue.load_or_empty(STATE)
     for part in parts or [None]:
         extra = f"--part {part} {args}".strip() if part else args
-        jobs.append(Job(slug=slug_for(exp, part), exp=exp, sha=sha, args=extra, manifest=manifest))
-    fill(jobs)
-    save_jobs(STATE, jobs)
+        queue.jobs.append(
+            Job(slug=slug_for(exp, part), exp=exp, sha=sha, args=extra, manifest=manifest)
+        )
+    log(queue.fill(DATA / "kaggle"), "v{job.version} pushed")
+    queue.save()
 
 
 def watch(interval: int) -> None:
-    jobs = load_jobs(STATE)
-    while any(j.status not in DONE for j in jobs):
-        for job in [j for j in jobs if j.status in ACTIVE]:
-            before = job.status
-            update_status(job, parse_status(kaggle("kernels", "status", f"{USER}/{job.slug}")))
-            if job.status != before:
-                print(time.strftime("%H:%M:%S"), job.slug, job.status, flush=True)
-        fill(jobs)
-        save_jobs(STATE, jobs)
-        if any(j.status not in DONE for j in jobs):
+    queue = JobQueue.load(STATE)
+    while queue.unfinished():
+        log(queue.poll(), "{job.status}")
+        log(queue.fill(DATA / "kaggle"), "v{job.version} pushed")
+        queue.save()
+        if queue.unfinished():
             time.sleep(interval)
-    for job in jobs:
+    for job in queue.jobs:
         print(job.slug, job.status, f"v{job.version}")
-    if any(j.status == "unknown" for j in jobs):
+    if queue.has_unknown():
         raise SystemExit("상태를 읽지 못한 작업이 있다")
 
 
 def pull(db: Path) -> None:
-    jobs = load_jobs(STATE)
-    for job in to_pull(jobs):
+    queue = JobQueue.load(STATE)
+    for job in queue.to_pull():
         out = DATA / "kaggle" / job.slug / "output" / f"v{job.version}"
         print(kaggle("kernels", "output", f"{USER}/{job.slug}", "-p", str(out)))
         with duckdb.connect(str(db)) as con:
             job.run_ids = runs.merge_records(con, out / "run.duckdb")
         print(job.slug, "run_ids", job.run_ids)
-    save_jobs(STATE, jobs)
+    queue.save()
 
 
 def main() -> None:

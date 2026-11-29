@@ -15,6 +15,7 @@ from uplift.kaggle_jobs import (
     MAX_MISSES,
     USER,
     Job,
+    JobQueue,
     Status,
     free_slots,
     load_jobs,
@@ -249,3 +250,89 @@ def test_read_manifest_requires_exactly_data_files(tmp_path, hashes, named):
     (tmp_path / "manifest.json").write_text(json.dumps(hashes), encoding="utf-8")
     with pytest.raises(ValueError, match=named):
         read_manifest(tmp_path / "manifest.json")
+
+
+def queued(slug: str) -> Job:
+    return Job(slug=slug, exp="E", sha="s")
+
+
+@pytest.fixture
+def kaggle_replies(monkeypatch):
+    replies: dict[str, str] = {}
+
+    def fake_run(cmd, **kwargs):
+        words = cmd[cmd.index("kaggle") + 1 :]
+        return subprocess.CompletedProcess(cmd, 0, stdout=replies.get(words[1], ""), stderr="")
+
+    monkeypatch.setattr(kaggle_jobs.subprocess, "run", fake_run)
+    return replies
+
+
+def fill(tmp_path: Path, jobs: list[Job]) -> list[Job]:
+    return list(JobQueue(tmp_path / "state.json", jobs).fill(tmp_path))
+
+
+def test_fill_marks_pushed_job_with_version(tmp_path, kaggle_replies):
+    kaggle_replies["push"] = PUSHED
+    jobs = [queued("a")]
+    fill(tmp_path, jobs)
+    assert [(j.status, j.version) for j in jobs] == [("pushed", 3)]
+
+
+def test_fill_stops_and_keeps_queue_when_slots_are_taken(tmp_path, kaggle_replies):
+    kaggle_replies["push"] = SLOT_LIMITED
+    jobs = [queued("a"), queued("b")]
+    assert (fill(tmp_path, jobs), [j.status for j in jobs]) == ([], ["queued", "queued"])
+
+
+def test_fill_raises_when_version_is_unreadable(tmp_path, kaggle_replies):
+    kaggle_replies["push"] = "unexpected output"
+    with pytest.raises(RuntimeError, match="uplift-x"):
+        fill(tmp_path, [queued("uplift-x")])
+
+
+def test_fill_yields_each_push_before_a_later_failure(tmp_path, kaggle_replies):
+    kaggle_replies["push"] = PUSHED
+    pushes = JobQueue(tmp_path / "state.json", [queued("a"), queued("b")]).fill(tmp_path)
+    first = next(pushes)
+    kaggle_replies["push"] = "unexpected output"
+    with pytest.raises(RuntimeError):
+        next(pushes)
+    assert (first.slug, first.status) == ("a", "pushed")
+
+
+def test_fill_pushes_only_into_free_slots(tmp_path, kaggle_replies):
+    kaggle_replies["push"] = PUSHED
+    running = [Job(slug=f"r{i}", exp="E", sha="s", status="running") for i in range(4)]
+    waiting = [queued("a"), queued("b")]
+    fill(tmp_path, running + waiting)
+    assert [j.status for j in waiting] == ["pushed", "queued"]
+
+
+def test_poll_returns_only_jobs_whose_status_changed(tmp_path, kaggle_replies):
+    kaggle_replies["status"] = 'x has status "KernelWorkerStatus.COMPLETE"'
+    active = Job(slug="a", exp="E", sha="s", status="running")
+    waiting = queued("b")
+    assert JobQueue(tmp_path / "state.json", [active, waiting]).poll() == [active]
+
+
+@pytest.mark.parametrize(
+    ("statuses", "unfinished", "unknown"),
+    [
+        ([], False, False),
+        (["complete", "error"], False, False),
+        (["complete", "unknown"], False, True),
+        (["complete", "running"], True, False),
+        (["queued"], True, False),
+    ],
+    ids=["empty", "all_done", "done_with_unknown", "one_running", "one_queued"],
+)
+def test_queue_reports_unfinished_and_unknown(tmp_path, statuses, unfinished, unknown):
+    queue = JobQueue(
+        tmp_path / "s.json", [Job(slug="a", exp="E", sha="s", status=s) for s in statuses]
+    )
+    assert (queue.unfinished(), queue.has_unknown()) == (unfinished, unknown)
+
+
+def test_load_or_empty_starts_empty_without_state_file(tmp_path):
+    assert JobQueue.load_or_empty(tmp_path / "missing.json").jobs == []

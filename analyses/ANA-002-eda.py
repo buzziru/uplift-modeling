@@ -12,17 +12,17 @@ def _():
     import marimo as mo
 
     from uplift.db import TREATMENTS, load_frame
-    from uplift.eda import (
-        bootstrap_mean_ci,
+    from uplift.descriptive import (
         category_shares,
         cramers_v_matrix,
         numeric_summary,
         outcome_summary,
-        product_segment,
         segment_profile,
         share_table,
         spearman_matrix,
     )
+    from uplift.effects import bootstrap_mean_ci
+    from uplift.features import product_segment
     from uplift.plots import (
         association_heatmaps,
         buyer_spend_ecdf,

@@ -4,7 +4,8 @@ from typing import Literal, TypedDict
 import numpy as np
 import pandas as pd
 
-PROPENSITY = 1 / 3
+from uplift.policy import PROPENSITY
+
 Estimator = Literal["ipw", "hajek", "aipw"]
 Terms = tuple[np.ndarray, np.ndarray]
 

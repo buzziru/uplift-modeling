@@ -2,19 +2,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-import lightgbm as lgb
 import matplotlib as mpl
 import numpy as np
 import optuna
 import pandas as pd
 from pydantic import TypeAdapter
 
+from uplift.lgbm import classifier, regressor, search_space
 from uplift.methods import LgbmParams, Method, Params, UrfParams
 from uplift.oof import oof_predict
-from uplift.policy import CONTROL, MAILS, best_action
-from uplift.response import classifier as _clf
-from uplift.response import search_space as lgbm_space
-from uplift.value import PROPENSITY, policy_value
+from uplift.policy import CONTROL, MAILS, PROPENSITY, best_action
+from uplift.value import policy_value
 
 # causalml은 import 때 plt.style.use("fivethirtyeight")로 matplotlib 전역 설정을 바꾼다
 with mpl.rc_context():
@@ -28,10 +26,6 @@ with mpl.rc_context():
 
 PAIR_PROPENSITY = PROPENSITY / (2 * PROPENSITY)
 FitPredict = Callable[[np.ndarray, np.ndarray, np.ndarray, np.ndarray], np.ndarray]
-
-
-def _reg(params: LgbmParams, seed: int) -> lgb.LGBMRegressor:
-    return lgb.LGBMRegressor(**params, random_state=seed, verbose=-1)
 
 
 def _pair_p(n: int) -> dict[int, np.ndarray]:
@@ -58,7 +52,7 @@ def _meta(
 
 def _dr(params: LgbmParams, seed: int) -> FitPredict:
     def fit_predict(x, t, y, x_new):
-        model = BaseDRLearner(learner=_reg(params, seed), control_name=CONTROL)
+        model = BaseDRLearner(learner=regressor(params, seed), control_name=CONTROL)
         model.fit(x, treatment=t, y=y, p=_pair_p(len(t)), seed=seed)
         return np.asarray(model.predict(x_new, p=_pair_p(len(x_new))))
 
@@ -81,7 +75,7 @@ def _class_transformation(params: LgbmParams, seed: int) -> FitPredict:
             rows = np.isin(t, [CONTROL, mail])
             treated = t[rows] == mail
             z = (treated == (y[rows] == 1)).astype(int)
-            model = _clf(params, seed).fit(x[rows], z)
+            model = classifier(params, seed).fit(x[rows], z)
             out[:, j] = 2 * np.asarray(model.predict_proba(x_new))[:, 1] - 1
         return out
 
@@ -97,7 +91,7 @@ def _transformed_outcome(params: LgbmParams, seed: int) -> FitPredict:
             rows = np.isin(t, [CONTROL, mail])
             w = (t[rows] == mail).astype(float)
             target = y[rows] * (w - p) / (p * (1 - p))
-            out[:, j] = np.asarray(_reg(params, seed).fit(x[rows], target).predict(x_new))
+            out[:, j] = np.asarray(regressor(params, seed).fit(x[rows], target).predict(x_new))
         return out
 
     return fit_predict
@@ -127,29 +121,31 @@ URF = TypeAdapter(UrfParams)
 
 METHODS: dict[Method, Spec[LgbmParams] | Spec[UrfParams]] = {
     "s_learner": Spec(
-        _meta(lambda p, s: BaseSClassifier(learner=_clf(p, s), control_name=CONTROL), False),
-        lgbm_space,
+        _meta(lambda p, s: BaseSClassifier(learner=classifier(p, s), control_name=CONTROL), False),
+        search_space,
         LGBM,
     ),
     "t_learner": Spec(
-        _meta(lambda p, s: BaseTClassifier(learner=_clf(p, s), control_name=CONTROL), False),
-        lgbm_space,
+        _meta(lambda p, s: BaseTClassifier(learner=classifier(p, s), control_name=CONTROL), False),
+        search_space,
         LGBM,
     ),
     "x_learner": Spec(
         _meta(
             lambda p, s: BaseXClassifier(
-                outcome_learner=_clf(p, s), effect_learner=_reg(p, s), control_name=CONTROL
+                outcome_learner=classifier(p, s),
+                effect_learner=regressor(p, s),
+                control_name=CONTROL,
             ),
             True,
         ),
-        lgbm_space,
+        search_space,
         LGBM,
     ),
-    "dr_learner": Spec(_dr, lgbm_space, LGBM),
+    "dr_learner": Spec(_dr, search_space, LGBM),
     "uplift_rf": Spec(_urf, urf_space, URF),
-    "class_transformation": Spec(_class_transformation, lgbm_space, LGBM),
-    "transformed_outcome": Spec(_transformed_outcome, lgbm_space, LGBM),
+    "class_transformation": Spec(_class_transformation, search_space, LGBM),
+    "transformed_outcome": Spec(_transformed_outcome, search_space, LGBM),
 }
 
 

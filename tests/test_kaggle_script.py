@@ -6,7 +6,14 @@ from pathlib import Path
 import pytest
 
 from uplift import kaggle_jobs
-from uplift.kaggle_jobs import MANIFEST, MAX_BATCH_CPU, Job, Status, load_jobs, save_jobs, slug_for
+from uplift.kaggle_jobs import (
+    MANIFEST,
+    Job,
+    Status,
+    load_jobs,
+    save_jobs,
+    slug_for,
+)
 
 SPEC = importlib.util.spec_from_file_location(
     "kaggle_script", Path(__file__).resolve().parents[1] / "scripts" / "kaggle.py"
@@ -90,34 +97,6 @@ def test_watch_ends_normally_when_job_completes(data, monkeypatch):
 def test_command_fails_without_state_file(data, command):
     with pytest.raises(FileNotFoundError):
         command()
-
-
-def test_fill_marks_pushed_job_with_version(data, monkeypatch):
-    jobs = [job("queued", version=None)]
-    cli(monkeypatch, {"push": PUSHED})
-    script.fill(jobs)
-    assert [(j.status, j.version) for j in jobs] == [("pushed", 7)]
-
-
-def test_fill_stops_and_keeps_queue_when_slots_are_taken(data, monkeypatch):
-    jobs = [job("queued", slug="a"), job("queued", slug="b")]
-    cli(monkeypatch, {"push": SLOT_LIMITED})
-    script.fill(jobs)
-    assert statuses(jobs) == ["queued", "queued"]
-
-
-def test_fill_raises_when_version_is_unreadable(data, monkeypatch):
-    cli(monkeypatch, {"push": "unexpected output"})
-    with pytest.raises(RuntimeError, match="uplift-exp-002"):
-        script.fill([job("queued")])
-
-
-def test_fill_pushes_only_into_free_slots(data, monkeypatch):
-    running = [job("running", slug=f"r{i}") for i in range(MAX_BATCH_CPU - 1)]
-    queued = [job("queued", slug="a"), job("queued", slug="b")]
-    cli(monkeypatch, {"push": PUSHED})
-    script.fill(running + queued)
-    assert statuses(queued) == ["pushed", "queued"]
 
 
 @pytest.fixture

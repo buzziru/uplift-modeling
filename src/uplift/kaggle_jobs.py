@@ -2,6 +2,8 @@ import hashlib
 import json
 import re
 import subprocess
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -172,6 +174,54 @@ def load_jobs(path: Path) -> list[Job]:
 def save_jobs(path: Path, jobs: list[Job]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(JOBS.dump_json(jobs, indent=2).decode(), encoding="utf-8")
+
+
+@dataclass
+class JobQueue:
+    path: Path
+    jobs: list[Job]
+
+    @classmethod
+    def load(cls, path: Path) -> "JobQueue":
+        return cls(path, load_jobs(path))
+
+    @classmethod
+    def load_or_empty(cls, path: Path) -> "JobQueue":
+        return cls.load(path) if path.exists() else cls(path, [])
+
+    def save(self) -> None:
+        save_jobs(self.path, self.jobs)
+
+    def unfinished(self) -> bool:
+        return any(j.status not in DONE for j in self.jobs)
+
+    def has_unknown(self) -> bool:
+        return any(j.status == "unknown" for j in self.jobs)
+
+    def to_pull(self) -> list[Job]:
+        return to_pull(self.jobs)
+
+    def poll(self) -> list[Job]:
+        changed = []
+        for job in [j for j in self.jobs if j.status in ACTIVE]:
+            before = job.status
+            update_status(job, parse_status(kaggle("kernels", "status", f"{USER}/{job.slug}")))
+            if job.status != before:
+                changed.append(job)
+        return changed
+
+    def fill(self, kernels: Path) -> Iterator[Job]:
+        for job in [j for j in self.jobs if j.status == "queued"][: free_slots(self.jobs)]:
+            folder = kernels / job.slug
+            write_kernel(job, folder)
+            out = kaggle("kernels", "push", "-p", str(folder), check=False)
+            if slot_limited(out):
+                break
+            version = parse_version(out)
+            if version is None:
+                raise RuntimeError(f"{job.slug} push 실패: {out}")
+            job.status, job.version = "pushed", version
+            yield job
 
 
 MANIFEST = "manifest.json"

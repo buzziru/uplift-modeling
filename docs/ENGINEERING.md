@@ -259,3 +259,19 @@
 - 기각한 대안: 검사 목록을 동시에 돌리는 `.claude/harness/` 실행 스크립트를 check에 하나만 등록하는 방안. `record.mjs checks`를 돌릴 때마다 약 22초를 아끼지만 스크립트와 그 테스트를 유지해야 한다. 검사 시간이 늘어 기다림이 작업을 막으면 다시 잰다.
 - 정본: `.claude/harness/config.json`(`check`)
 - 승인: 사용자 결정(2026-11-27).
+
+## 2026-11-29 src/uplift는 평평한 구조로 두고, 모델 입력과 모델이 분석·반응 모델 모듈에 기대지 않게 나눈다
+
+- 결정: 하위 패키지를 만들지 않고 모듈을 기능별로 나눈다. `eda.py`는 `descriptive.py`(기술 통계), `effects.py`(세그먼트별 효과와 신뢰구간), `sample_size.py`(표본 크기)로 나누고, 구매 상품 세그먼트 정의(`product_segment`)는 모델 입력인 `features.py`로 옮긴다. 처치 배정 확률 `PROPENSITY`는 `value.py`에서 처치 정의가 있는 `policy.py`로 옮긴다. LightGBM 부품(`classifier`, `regressor`, `search_space`)은 `response.py`와 `learners.py`에서 `lgbm.py`로 옮긴다.
+- 근거: 사용자 지시(2026-11-29, "eda를 기능별로 나누고 필요한 노트북 수정도 포함해"). 정리 전에는 모델 입력(`features`)이 분석 모듈(`eda`)의 함수를 불렀다. 학습기(`learners`)는 반응 모델(`response`)의 부품을 별칭으로 빌려 썼다. `eda`에는 공개 함수 21개가 기술 통계, 효과 추정, 표본 크기, 세그먼트 정의의 네 묶음으로 섞여 있었다. `PROPENSITY`는 지표 계산 값이 아니라 실험 설계에서 정한 배정 확률(세 처치에 1/3씩)이라 처치 번호와 같은 곳에 둔다.
+- 기각한 대안: 층마다 하위 패키지(`uplift.models` 등)로 옮기는 방안. 노트북, 실험 `run.py`, 스크립트, 테스트의 import를 모두 바꿔야 하는데, 막으려는 것은 모듈 사이 import 방향이라 방향 검사로 지킬 수 있다. 노트북을 `from uplift import descriptive` 꼴로 바꾸는 방안은 셀 본문을 함께 고쳐야 해서 import 경로만 바꿨다.
+- 정본: 아직 없음. 모듈 배치는 `src/uplift/`에 반영했고, import 방향 검사는 하네스 변경으로 check 목록에 반영한다.
+- 승인: 메인 결정(코드 구조). 범위는 사용자 지시(2026-11-29).
+
+## 2026-11-29 Kaggle 작업 목록의 읽기·갱신·저장은 kaggle_jobs.JobQueue가 맡는다
+
+- 결정: state.json을 읽고, 작업 상태를 바꾸고, 저장하는 일과 상태 판정(`ACTIVE`, `DONE`)을 `kaggle_jobs.JobQueue`에 두고, `scripts/kaggle.py`는 하위 명령과 출력만 맡는다.
+- 근거: 사용자 지시(2026-11-29, 앞 항목과 같은 범위). 정리 전 `scripts/kaggle.py`는 `kaggle_jobs`에서 이름 19개를 가져와 push, watch, pull마다 state.json 수명을 되풀이했고 상태 상수까지 직접 썼다. 정리 뒤에는 9개를 가져온다.
+- 기각한 대안: 스크립트 함수를 그대로 두고 import만 묶는 방안. 되풀이하는 수명 코드가 남는다.
+- 정본: `src/uplift/kaggle_jobs.py`(`JobQueue`), `scripts/kaggle.py`
+- 승인: 메인 결정(코드 구조).

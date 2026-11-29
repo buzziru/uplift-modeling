@@ -13,21 +13,19 @@ def _():
     import pandas as pd
 
     from uplift.db import TREATMENTS, load_frame
-    from uplift.eda import (
-        buyer_sample_size,
+    from uplift.descriptive import profile_above_floor, segment_profile, share_table
+    from uplift.effects import (
         effects_below_zero,
         funnel_ratio_ci,
         incremental_composition,
-        product_segment,
-        profile_above_floor,
         segment_effects,
-        segment_profile,
-        share_table,
         stacked_effects,
         stacked_means,
         threshold_effects,
     )
+    from uplift.features import product_segment
     from uplift.plots import ecdf_by_group, interval_plot, share_heatmap
+    from uplift.sample_size import buyer_sample_size
 
     root = Path(__file__).resolve().parents[1]
     out = root / "artifacts" / "ANA-003"
