@@ -57,14 +57,18 @@ def test_marks_clearly_worse_method_distinguishable():
     assert table.loc[table["method"] == "x_learner", "distinguishable"].item()
 
 
-def test_floor_applies_when_pair_range_is_small():
-    table, chosen = choose_method(
-        _scores({"s_learner": [0.170, 0.170, 0.170], "t_learner": [0.175, 0.175, 0.175]}),
-        ORDER,
-        0.0038,
-    )
+FLAT_PAIR = {"s_learner": [0.170, 0.170, 0.170], "t_learner": [0.175, 0.175, 0.175]}
+
+
+def test_threshold_is_floor_when_pair_range_is_small():
+    table, _ = choose_method(_scores(FLAT_PAIR), ORDER, 0.0038)
     row = table.set_index("method").loc["s_learner"]
-    assert (row["seed_range"], row["threshold"], chosen) == (0, 0.0038, "t_learner")
+    assert (row["seed_range"], row["threshold"]) == (0, 0.0038)
+
+
+def test_gap_above_floor_picks_leader():
+    _, chosen = choose_method(_scores(FLAT_PAIR), ORDER, 0.0038)
+    assert chosen == "t_learner"
 
 
 def test_pair_range_widens_threshold_beyond_floor():
