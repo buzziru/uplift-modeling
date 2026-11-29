@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 import duckdb
@@ -58,7 +59,7 @@ def check_pushable(exp: str) -> str:
     return sha
 
 
-def log(jobs: list[Job], what: str) -> None:
+def log(jobs: Iterable[Job], what: str) -> None:
     for job in jobs:
         print(time.strftime("%H:%M:%S"), job.slug, what.format(job=job), flush=True)
 

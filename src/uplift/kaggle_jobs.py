@@ -2,6 +2,7 @@ import hashlib
 import json
 import re
 import subprocess
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -209,8 +210,7 @@ class JobQueue:
                 changed.append(job)
         return changed
 
-    def fill(self, kernels: Path) -> list[Job]:
-        pushed = []
+    def fill(self, kernels: Path) -> Iterator[Job]:
         for job in [j for j in self.jobs if j.status == "queued"][: free_slots(self.jobs)]:
             folder = kernels / job.slug
             write_kernel(job, folder)
@@ -221,8 +221,7 @@ class JobQueue:
             if version is None:
                 raise RuntimeError(f"{job.slug} push 실패: {out}")
             job.status, job.version = "pushed", version
-            pushed.append(job)
-        return pushed
+            yield job
 
 
 MANIFEST = "manifest.json"
