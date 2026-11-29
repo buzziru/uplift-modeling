@@ -6,7 +6,16 @@ from pathlib import Path
 import pytest
 
 from uplift import kaggle_jobs
-from uplift.kaggle_jobs import MANIFEST, MAX_BATCH_CPU, Job, Status, load_jobs, save_jobs, slug_for
+from uplift.kaggle_jobs import (
+    MANIFEST,
+    MAX_BATCH_CPU,
+    Job,
+    JobQueue,
+    Status,
+    load_jobs,
+    save_jobs,
+    slug_for,
+)
 
 SPEC = importlib.util.spec_from_file_location(
     "kaggle_script", Path(__file__).resolve().parents[1] / "scripts" / "kaggle.py"
@@ -54,6 +63,10 @@ def statuses(jobs: list[Job]) -> list[str]:
     return [j.status for j in jobs]
 
 
+def fill(data: Path, jobs: list[Job]) -> list[Job]:
+    return JobQueue(data / "kaggle" / "state.json", jobs).fill(data / "kaggle")
+
+
 def test_watch_fails_when_status_stays_unreadable(data, monkeypatch):
     save_jobs(script.STATE, [job("running")])
     cli(monkeypatch, {"status": "no status line"})
@@ -95,28 +108,28 @@ def test_command_fails_without_state_file(data, command):
 def test_fill_marks_pushed_job_with_version(data, monkeypatch):
     jobs = [job("queued", version=None)]
     cli(monkeypatch, {"push": PUSHED})
-    script.fill(jobs)
+    fill(data, jobs)
     assert [(j.status, j.version) for j in jobs] == [("pushed", 7)]
 
 
 def test_fill_stops_and_keeps_queue_when_slots_are_taken(data, monkeypatch):
     jobs = [job("queued", slug="a"), job("queued", slug="b")]
     cli(monkeypatch, {"push": SLOT_LIMITED})
-    script.fill(jobs)
+    fill(data, jobs)
     assert statuses(jobs) == ["queued", "queued"]
 
 
 def test_fill_raises_when_version_is_unreadable(data, monkeypatch):
     cli(monkeypatch, {"push": "unexpected output"})
     with pytest.raises(RuntimeError, match="uplift-exp-002"):
-        script.fill([job("queued")])
+        fill(data, [job("queued")])
 
 
 def test_fill_pushes_only_into_free_slots(data, monkeypatch):
     running = [job("running", slug=f"r{i}") for i in range(MAX_BATCH_CPU - 1)]
     queued = [job("queued", slug="a"), job("queued", slug="b")]
     cli(monkeypatch, {"push": PUSHED})
-    script.fill(running + queued)
+    fill(data, running + queued)
     assert statuses(queued) == ["pushed", "queued"]
 
 
