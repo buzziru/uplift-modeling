@@ -54,6 +54,8 @@ def trial() -> pd.DataFrame:
     )
 
 
+# y = 1, 2, 3, 4: 평균 2.5, 표본 표준편차 sqrt(5/3) = 1.2910, se = 1.2910 / 2 = 0.6455,
+# 95% 구간 2.5 ± 1.96 × 0.6455 = 2.5 ± 1.2652
 def test_group_means_gives_normal_95_interval():
     row = group_means(pd.DataFrame({"g": "a", "y": [1.0, 2.0, 3.0, 4.0]}), "g", ["y"]).iloc[0]
     expected = {"mean": 2.5, "ci_low": 1.2348, "ci_high": 3.7652}
@@ -64,6 +66,7 @@ def test_segment_effects_has_three_comparisons_per_level(trial):
     assert len(segment_effects(trial, "seg", "visit")) == 6
 
 
+# 비교 이름 "A - B"는 A 평균 - B 평균. 처치군 방문율 None 0.5, Mens 1, Womens 0
 def test_segment_effects_subtracts_comparison_reference():
     df = pd.DataFrame(
         {"seg": ["a"] * 6, "treatment_id": [0, 0, 1, 1, 2, 2], "visit": [0, 1, 1, 1, 0, 0]}
@@ -85,6 +88,7 @@ def test_incremental_composition_shares_sum_to_one(trial, name, column):
     assert out.loc[out["comparison"] == name, column].sum() == pytest.approx(1.0)
 
 
+# 방문 효과 0.75 - 0.25, 구매 효과 0.25 - 0, 비는 구매 효과 / 방문 효과
 def test_funnel_ratio_ci_point_is_ratio_of_effects():
     arms = {
         1: ([1, 1, 1, 0], [1, 0, 0, 0]),

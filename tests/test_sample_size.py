@@ -9,6 +9,7 @@ from uplift.sample_size import (
 )
 
 
+# 2((z_0.975 + z_0.8) sd / mde)^2 = 2(1.96 + 0.84)^2 = 15.7, 올려서 16
 def test_n_per_arm_matches_formula():
     assert n_per_arm(sd=1.0, mde=1.0) == 16
 
