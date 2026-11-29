@@ -57,7 +57,7 @@
 - 결정: IPW 정책 가치의 배정 확률은 설계값 1/3을 쓴다.
 - 근거: 메인 결정(2026-11-25). 실험이 세 군에 1/3씩 무작위로 배정했고, 학습 세트의 군 크기도 14,915, 14,915, 14,970으로 거의 같다(`artifacts/data/profile.json`의 `splits`).
 - 기각한 대안: 학습 세트의 실제 군 비율을 쓰는 안. 차이가 작고, 배정 확률은 실험 설계가 정한 값이다.
-- 정본: `src/uplift/value.py`(`PROPENSITY`)
+- 정본: `src/uplift/policy.py`(`PROPENSITY`)
 - 승인: 메인 결정이라 승인 대상이 아니다. 2026-11-25 보고에 적었다.
 
 ## 2026-11-26 이진 처치를 전제하는 방법은 메일마다 따로 학습한다
@@ -73,7 +73,7 @@
 - 결정: LightGBM을 쓰는 여섯 방법은 EXP-001 반응 모델의 탐색 범위를, uplift random forest는 자체 탐색 범위를 쓴다.
 - 근거: 메인 결정(2026-11-26). uplift random forest는 base learner가 없어 LightGBM 파라미터를 받지 않는다.
 - 기각한 대안: uplift random forest만 기본값으로 두는 안. 설정에 민감한 방법이 불리해진다는 1단계 HPO 항목의 이유와 같다.
-- 정본: `src/uplift/learners.py`(`urf_space`), `src/uplift/response.py`(`search_space`)
+- 정본: `src/uplift/learners.py`(`urf_space`), `src/uplift/lgbm.py`(`search_space`)
 - 승인: 메인 결정이라 승인 대상이 아니다.
 
 ## 2026-11-26 1단계 방법론은 S-learner다
