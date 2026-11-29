@@ -131,25 +131,41 @@ def full_input(big_repo):
     return data
 
 
-@settings(deadline=None, max_examples=50)
-@given(gap=st.integers(0, 2000))
-def test_review_input_stays_under_limit_or_rejects(big_repo, full_input, gap):
-    limit = review.size(full_input) - gap
-    try:
-        data, _ = run_review_input(big_repo, limit)
-    except ValueError:
-        return
-    assert review.size(data) <= limit
+@pytest.fixture(scope="module")
+def base_size():
+    paths = [f"src/uplift/m{i}.py" for i in range(6)]
+    omitted = [f"diffs {p}" for p in paths] + [f"changed_files {p}" for p in paths]
+    skeleton = {
+        "prs": [{"number": 7, "title": "t"}],
+        "criteria": "# 기준",
+        "open_review_issues": [],
+        "diffs": [],
+        "changed_files": [],
+        "context_files": [],
+        "omitted": [*omitted, "context_files src/uplift/b.py"],
+    }
+    return review.size(skeleton)
 
 
 @settings(deadline=None, max_examples=50)
-@given(gap=st.integers(0, 2000))
-def test_review_input_keeps_or_lists_every_item(big_repo, full_input, gap):
-    try:
-        data, omitted = run_review_input(big_repo, review.size(full_input) - gap)
-    except ValueError:
-        return
-    assert items(data) + len(omitted) == items(full_input)
+@given(st.data())
+def test_review_input_stays_under_limit(big_repo, full_input, base_size, data):
+    limit = data.draw(st.integers(base_size, review.size(full_input)))
+    kept, _ = run_review_input(big_repo, limit)
+    assert review.size(kept) <= limit
+
+
+@settings(deadline=None, max_examples=50)
+@given(st.data())
+def test_review_input_keeps_or_lists_every_item(big_repo, full_input, base_size, data):
+    limit = data.draw(st.integers(base_size, review.size(full_input)))
+    kept, omitted = run_review_input(big_repo, limit)
+    assert items(kept) + len(omitted) == items(full_input)
+
+
+def test_review_input_rejects_limit_below_base(big_repo, base_size):
+    with pytest.raises(ValueError, match="기본 입력"):
+        run_review_input(big_repo, base_size - 1)
 
 
 def test_review_input_omits_when_tight(big_repo, full_input):
