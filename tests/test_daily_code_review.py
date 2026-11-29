@@ -168,12 +168,11 @@ def test_review_input_rejects_limit_below_base(big_repo, base_size):
         run_review_input(big_repo, base_size - 1)
 
 
+def test_review_input_keeps_only_base_at_base_limit(big_repo, base_size):
+    kept, _ = run_review_input(big_repo, base_size)
+    assert items(kept) == 0
+
+
 def test_review_input_omits_when_tight(big_repo, full_input):
     _, omitted = run_review_input(big_repo, review.size(full_input) - 1)
     assert omitted != []
-
-
-def test_review_input_rejects_base_over_limit(repo, monkeypatch):
-    monkeypatch.setattr(review, "MAX_CHARS", 0)
-    with pytest.raises(ValueError, match="기본 입력"):
-        review.review_input([], [], repo, [])
