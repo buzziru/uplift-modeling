@@ -12,7 +12,6 @@ from uplift import kaggle_jobs
 from uplift.kaggle_jobs import (
     DATA_FILES,
     DATASET,
-    KERNEL_STATUS,
     MAX_MISSES,
     USER,
     Job,
@@ -76,13 +75,26 @@ def test_slot_limited(text, limited):
 @pytest.mark.parametrize(
     ("raw", "status"),
     [
-        (form, status)
-        for raw, status in KERNEL_STATUS.items()
-        for form in (f"KernelWorkerStatus.{raw}", raw, raw.lower())
+        ("NEW_SCRIPT", "running"),
+        ("QUEUED", "running"),
+        ("RUNNING", "running"),
+        ("COMPLETE", "complete"),
+        ("ERROR", "error"),
+        ("CANCEL_REQUESTED", "error"),
+        ("CANCEL_ACKNOWLEDGED", "error"),
     ],
 )
 def test_parse_status_maps(raw, status):
-    assert parse_status(f'buzziru/x has status "{raw}"') == status
+    assert parse_status(f'buzziru/x has status "KernelWorkerStatus.{raw}"') == status
+
+
+@pytest.mark.parametrize(
+    "form",
+    ["KernelWorkerStatus.COMPLETE", "COMPLETE", "complete"],
+    ids=["prefixed", "bare", "lower"],
+)
+def test_parse_status_accepts_forms(form):
+    assert parse_status(f'buzziru/x has status "{form}"') == "complete"
 
 
 def test_parse_status_missing_is_none():
