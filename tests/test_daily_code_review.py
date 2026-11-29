@@ -97,8 +97,11 @@ def test_ask_with_fallback_picks_model(monkeypatch, first, model, failure):
 
 
 def test_owned_drops_other_authors():
-    prs = [{"number": 1, "author": {"login": "o"}}, {"number": 2, "author": {"login": "x"}}]
-    assert [p["number"] for p in review.owned(prs, "o")] == [1]
+    prs = [
+        review.PullRequest(number=n, title="t", author=review.Author(login=login))
+        for n, login in [(1, "o"), (2, "x")]
+    ]
+    assert [p.number for p in review.owned(prs, "o")] == [1]
 
 
 @pytest.fixture(scope="module")
