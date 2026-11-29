@@ -3,6 +3,7 @@ import numpy as np
 CONTROL, MENS, WOMENS = 0, 1, 2
 N_ARMS = 3
 MAILS = (MENS, WOMENS)
+PROPENSITY = 1 / 3
 
 
 def fixed(choice: np.ndarray) -> np.ndarray:
