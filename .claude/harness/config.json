@@ -5,7 +5,8 @@
     "uv run pyright",
     "uv run pytest",
     "uv run marimo check analyses",
-    "uv run python .claude/harness/check_docs.py"
+    "uv run python .claude/harness/check_docs.py",
+    "uv run lint-imports"
   ],
   "axes": {
     "독자": [
